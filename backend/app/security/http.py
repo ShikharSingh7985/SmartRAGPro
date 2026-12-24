@@ -83,7 +83,8 @@ class RequestBoundary:
                                 if scope.get("path") in {"/docs", "/redoc"}
                                 else (
                                     "default-src 'none'; frame-ancestors 'none'; "
-                                    "form-action 'self' " + settings.browser_app_url.rstrip("/")
+                                    "style-src 'self'; form-action 'self' "
+                                    + settings.browser_app_url.rstrip("/")
                                 ).encode()
                                 if scope.get("path") == "/api/v1/auth/browser/login"
                                 else b"default-src 'none'; frame-ancestors 'none'"

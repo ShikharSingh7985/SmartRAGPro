@@ -4,9 +4,11 @@ import hashlib
 import hmac
 import json
 import secrets
+from html import escape
+from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 from sqlalchemy import select
@@ -24,6 +26,7 @@ router = APIRouter(prefix="/api/v1/auth/browser", tags=["auth"])
 COOKIE = "smartrag_browser_session"
 CSRF_COOKIE = "smartrag_login_csrf"
 LOGIN_PATH = "/api/v1/auth/browser/login"
+LOGIN_STYLES = Path(__file__).with_name("login.css").read_text(encoding="utf-8")
 
 
 class BrowserResume(BaseModel):
@@ -44,20 +47,29 @@ def session_key(handle: str, settings: Settings) -> str:
 
 def login_page(settings: Settings, *, failed: bool = False) -> HTMLResponse:
     csrf = secrets.token_urlsafe(32)
-    error = '<p role="alert">Incorrect email or password.</p>' if failed else ""
+    error = '<p class="error" role="alert">Incorrect email or password.</p>' if failed else ""
+    app_url = escape(settings.browser_app_url.rstrip("/") + "/", quote=True)
     response = HTMLResponse(
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        "<title>Sign in · SmartRAG Pro</title></head><body><main>"
-        "<h1>SmartRAG Pro</h1><p>Sign in to your private document workspace.</p>"
+        "<title>Sign in · SmartRAG Pro</title>"
+        '<link rel="stylesheet" href="/api/v1/auth/browser/login.css">'
+        "</head><body><main>"
+        '<div class="brand"><span class="brand-mark" aria-hidden="true">SR</span>'
+        '<span>SmartRAG Pro</span></div><section class="card">'
+        '<h1>Welcome back</h1><p class="subtitle">Sign in to your document workspace.</p>'
         + error
         + f'<form method="post" action="{LOGIN_PATH}">'
         + f'<input type="hidden" name="csrf" value="{csrf}">'
-        + '<p><label>Email <input name="email" type="email" autocomplete="username" '
-        'maxlength="254" required></label></p>'
-        '<p><label>Password <input name="password" type="password" '
-        'autocomplete="current-password" maxlength="128" required></label></p>'
-        '<button type="submit">Sign in</button></form></main></body></html>',
+        + '<label>Email address<input name="email" type="email" autocomplete="username" '
+        'placeholder="you@example.com" maxlength="254" required autofocus></label>'
+        '<label>Password<input name="password" type="password" '
+        'placeholder="Enter your password" autocomplete="current-password" '
+        'maxlength="128" required></label>'
+        '<button type="submit">Sign in</button></form>'
+        + f'<p class="session">Stay signed in for up to {settings.refresh_token_days} days.</p>'
+        "</section>" + f'<a class="back" href="{app_url}">← Back to SmartRAG Pro</a>'
+        "</main></body></html>",
         status_code=401 if failed else 200,
     )
     response.set_cookie(
@@ -70,6 +82,11 @@ def login_page(settings: Settings, *, failed: bool = False) -> HTMLResponse:
         samesite="strict",
     )
     return response
+
+
+@router.get("/login.css", include_in_schema=False)
+def login_styles() -> Response:
+    return Response(content=LOGIN_STYLES, media_type="text/css")
 
 
 @router.get("/login", response_class=HTMLResponse, include_in_schema=False)
