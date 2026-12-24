@@ -23,8 +23,8 @@ framework with fixed synthetic labels and recorded regressions. Dense remains th
 default because the measured synthetic comparison did not justify replacing it.
 
 Content-free telemetry spans API, database, worker, retrieval and generation stages.
-Bounded export queues isolate monitoring outages. Hosted tracing is opt-in; no source
-text or tokens are exported as trace payloads. Container builds use non-root processes
+Bounded export queues isolate monitoring outages. Hosted tracing is opt-in, with
+redacted chat-content capture disabled by default. Container builds use non-root processes
 and private infrastructure services. The release checklist explicitly distinguishes
 local verification from pending cloud deployment and independently reviewed quality.
 

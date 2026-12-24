@@ -27,6 +27,7 @@ os.environ["GEMINI_API_KEY"] = ""
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGFUSE_ENABLED"] = "false"
+os.environ["LANGFUSE_CAPTURE_CONTENT"] = "false"
 os.environ["TELEMETRY_ENABLED"] = "false"
 if "TIKTOKEN_CACHE_DIR" not in os.environ:
     os.environ["TIKTOKEN_CACHE_DIR"] = str(Path(".uv-cache/tiktoken").resolve())

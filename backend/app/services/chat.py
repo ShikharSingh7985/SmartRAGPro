@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.conversations import checkpoints
 from backend.app.conversations.workflow import build_graph, initial_state
-from backend.app.core.telemetry import observed
+from backend.app.core.telemetry import capture_content, chat_session, observed
 from backend.app.models.entities import Conversation, ConversationDocument, Document, Message
 from backend.app.schemas.api import Question
 from backend.app.services.resources import Resources
@@ -41,6 +41,16 @@ def answer(
     db: Session, resources: Resources, conversation_id: UUID, user_id: UUID, question: Question
 ) -> Message:
     conversation = owned_conversation(db, conversation_id, user_id, lock=True)
+    with chat_session(resources.settings, str(conversation.id)):
+        reply = _answer_owned(db, resources, conversation, user_id, question)
+        capture_content(resources.settings, input_text=question.content, output_text=reply.content)
+        return reply
+
+
+def _answer_owned(
+    db: Session, resources: Resources, conversation: Conversation, user_id: UUID, question: Question
+) -> Message:
+    conversation_id = conversation.id
     existing = db.scalar(
         select(Message).where(
             Message.conversation_id == conversation_id,

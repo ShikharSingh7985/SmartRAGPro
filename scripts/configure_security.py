@@ -73,6 +73,8 @@ def main() -> None:
     for role in ("api", "worker", "dispatcher", "bootstrap"):
         env = {key: value for key, value in values.items() if key not in privileged}
         env["SERVICE_ROLE"] = role
+        if role != "api":
+            env["LANGFUSE_CAPTURE_CONTENT"] = "false"
         if role not in {"api", "worker"}:
             env["LANGFUSE_ENABLED"] = "false"
             env.pop("LANGFUSE_SECRET_KEY", None)

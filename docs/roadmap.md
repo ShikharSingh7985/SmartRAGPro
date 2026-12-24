@@ -183,6 +183,15 @@ No v1.0.0 tag or public deployment is claimed while the remaining gates are open
 Phases 1–6 have received explicit user scopes. Do not begin further work automatically.
 The project does not claim public production deployment merely from local validation.
 
+### Optional Langfuse chat content capture
+
+At the user's request, `LANGFUSE_CAPTURE_CONTENT` enables bounded, redacted question,
+rewrite, selected-evidence and committed-answer observations for authorized chats.
+Default configuration remains metadata-only. Two sequential live Gemini turns on a
+public synthetic PDF verified exact input/output readback, rewrite and evidence IO,
+and the same session ID in hosted Langfuse. Focused native regression: 49 passed,
+one skipped; Ruff and mypy passed. No previous traces were backfilled.
+
 ### Hosted observability migration
 
 The local monitoring stack has been retired at the user's request. Direct, opt-in

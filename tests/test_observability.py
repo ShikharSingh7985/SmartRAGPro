@@ -1,6 +1,6 @@
 import json
 import logging
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from backend.app.core import telemetry
 from backend.app.models.entities import IngestionJob
-from tests.conftest import authenticate
+from tests.conftest import authenticate, ingest
 
 
 def test_private_text_never_enters_traces_and_jobs_continue_trace(stack, monkeypatch, pdf):
@@ -133,6 +133,73 @@ def test_langfuse_v4_export_configuration(stack, monkeypatch):
         },
     )
     telemetry.shutdown()
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_chat_content_capture_is_opt_in_scoped_and_redacted(stack, monkeypatch, pdf, enabled):
+    from pydantic import SecretStr
+
+    client, _, resources = stack
+    headers = authenticate(client)
+    foreign = authenticate(client, "foreign@example.com")
+    document_id = ingest(stack, pdf, headers)
+    conversation_id = client.post(
+        "/api/v1/conversations", headers=headers, json={"document_ids": [document_id]}
+    ).json()["id"]
+    resources.settings = resources.settings.model_copy(
+        update={
+            "telemetry_enabled": True,
+            "langfuse_enabled": True,
+            "langfuse_export_consent": True,
+            "langfuse_capture_content": enabled,
+            "langfuse_secret_key": SecretStr("private-test-langfuse-secret"),
+        }
+    )
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(telemetry, "_provider", provider)
+    question = "What is Alpha revenue? private-test-langfuse-secret"
+    path = f"/api/v1/conversations/{conversation_id}/messages"
+    denied = client.post(
+        path, headers=foreign, json={"content": question, "request_id": str(uuid4())}
+    )
+    assert denied.status_code == 404
+    assert not any(
+        "langfuse.observation.input" in s.attributes for s in exporter.get_finished_spans()
+    )
+    exporter.clear()
+    response = client.post(
+        path, headers=headers, json={"content": question, "request_id": str(uuid4())}
+    )
+    assert response.status_code == 201
+    spans = exporter.get_finished_spans()
+    serialized = json.dumps([dict(s.attributes) for s in spans])
+    assert "private-test-langfuse-secret" not in serialized
+    assert headers["Authorization"] not in serialized
+    chat = next(s for s in spans if s.name == "chat.end_to_end")
+    if enabled:
+        assert (
+            json.loads(chat.attributes["langfuse.observation.input"])
+            == "What is Alpha revenue? [REDACTED]"
+        )
+        assert (
+            json.loads(chat.attributes["langfuse.observation.output"]) == response.json()["content"]
+        )
+        assert chat.attributes["langfuse.session.id"] == conversation_id
+        selected = next(s for s in spans if s.name == "graph.select")
+        assert "Alpha revenue" in json.loads(selected.attributes["langfuse.observation.output"])
+        assert selected.attributes["langfuse.session.id"] == conversation_id
+        assert any(
+            s.name == "graph.rewrite" and "langfuse.observation.output" in s.attributes
+            for s in spans
+        )
+    else:
+        assert "Alpha revenue" not in serialized
+        assert "langfuse.observation.input" not in serialized
+        assert "langfuse.observation.output" not in serialized
+        assert "langfuse.session.id" not in serialized
+    provider.shutdown()
 
 
 def test_unexpected_error_keeps_safe_body_correlation_and_actual_status(monkeypatch):

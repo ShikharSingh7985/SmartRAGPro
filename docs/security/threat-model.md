@@ -6,7 +6,7 @@ even when source text is omitted.
 | Attack | Component | Risk | Mitigation | Verification |
 |---|---|---|---|---|
 | Telemetry leaks prompts, SQL parameters or credentials | Logs / tracing | High | Manual attribute allowlist, omitted messages/exception strings, disabled external export by default | Privacy/export-failure tests |
-| Unapproved hosted export | Langfuse | High | Explicit consent flag plus enable flag and local SecretStr credentials; metadata-only spans | Configuration rejection test; synthetic hosted delivery verified |
+| Unapproved hosted export | Langfuse | High | Explicit consent flag plus enable flag and local SecretStr credentials; optional separate chat-content flag defaults off | Configuration, ownership, redaction and opt-in tests |
 | Excessive telemetry / operational data disclosure | Langfuse | Medium | Bounded queues, route templates, sampling, project access restrictions | Route-template and privacy regression |
 | Exporter outage blocks chat | OTLP boundary | Medium | Bounded async queues, short export timeout, core-path isolation | Throwing-exporter regression |
 

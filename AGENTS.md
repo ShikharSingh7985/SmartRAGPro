@@ -10,7 +10,9 @@
 - Qdrant always filters both tenant ID and authorized document IDs. Ready SQL state is
   authoritative. Never return unvalidated payloads or expose raw object storage.
 - Hash passwords with Argon2id. Never log/store plaintext passwords, keys, bearer tokens,
-  source PDFs or provider exception strings. Keep private content out of tracing.
+  source PDFs or provider exception strings. Keep private content out of tracing by
+  default; explicitly authorized `LANGFUSE_CAPTURE_CONTENT` permits bounded, redacted
+  chat questions, rewrites, selected evidence and committed answers only.
 - Store secrets in ignored environment configuration; never commit `.env`, uploads,
   databases, keys, personal PDFs, generated caches or binaries.
 - Deletion must revoke retrieval, remove derived conversation text and queue retryable
@@ -113,8 +115,8 @@ require real configured providers and must preserve failures separately. Generat
 runtime envs with python -m scripts.configure_security after editing .env; never commit
 those generated files. Keep threat model and residual-risk reports accurate.
 Phase 6: production operations. Later scopes may be revised by user specifications.
-Phase 6 is explicitly authorized in the current project. Preserve content-free
-OTel instrumentation and bounded exporter queues. Never add automatic
+Phase 6 is explicitly authorized in the current project. Preserve metadata-only defaults,
+explicit opt-in chat content capture and bounded exporter queues. Never add automatic
 prompt/body/header/SQL capture. Hosted Langfuse needs explicit export consent and
 credentials. Langfuse Cloud is the sole tracing destination. Preserve service health
 checks and backend authorization. Provider token usage is not an estimate;

@@ -1,13 +1,15 @@
-"""Content-free telemetry. Never instrument SDK bodies, headers, SQL text or exceptions."""
+"""Safe operational telemetry with explicit opt-in capture of authorized chat content."""
 
 import contextvars
 import functools
 import json
 import logging
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any, ParamSpec, TypeVar
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 from opentelemetry import trace
@@ -21,6 +23,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 from backend.app.core.config import Settings
 
 request_id: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="")
+_chat_session: contextvars.ContextVar[str] = contextvars.ContextVar("chat_session", default="")
 _provider: TracerProvider | None = None
 _configured = False
 _service = "smartrag"
@@ -151,6 +154,9 @@ def operation(
     context = TraceContextTextMapPropagator().extract({"traceparent": parent}) if parent else None
     outcome = "success"
     safe_details = attributes(details or {})
+    if session := _chat_session.get():
+        safe_details["langfuse.session.id"] = session
+        safe_details["langfuse.trace.name"] = "Chat turn"
     if name.startswith("graph."):
         safe_details.setdefault("langfuse.observation.type", "chain")
     elif name.startswith("retrieval."):
@@ -191,6 +197,90 @@ def observed(name: str) -> Callable[[Callable[P, T]], Callable[P, T]]:
 
 def record_event(name: str, **details: Any) -> None:
     trace.get_current_span().add_event(name, attributes(details))
+
+
+def content_enabled(settings: Settings) -> bool:
+    return (
+        settings.telemetry_enabled
+        and settings.langfuse_enabled
+        and settings.langfuse_export_consent
+        and settings.langfuse_capture_content
+    )
+
+
+@contextmanager
+def chat_session(settings: Settings, conversation_id: str) -> Iterator[None]:
+    if not content_enabled(settings):
+        yield
+        return
+    token = _chat_session.set(conversation_id)
+    span = trace.get_current_span()
+    try:
+        span.set_attribute("langfuse.session.id", conversation_id)
+        span.set_attribute("langfuse.trace.name", "Chat turn")
+        yield
+    finally:
+        _chat_session.reset(token)
+
+
+_CREDENTIAL_PATTERN = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)|"
+    r"(?:AIza[\w-]{30,}|sk-(?:lf-|proj-)?[A-Za-z0-9_-]{16,}|"
+    r"gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}|"
+    r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)|"
+    r"\b(?:bearer\s+|(?:password|api[_ -]?key|secret|token)\s*[:=]\s*)[^\s,;\"']+",
+    re.IGNORECASE,
+)
+
+
+def _redact_content(text: str, settings: Settings) -> str:
+    secrets = [
+        settings.jwt_secret.get_secret_value(),
+        settings.gemini_api_key.get_secret_value(),
+        settings.openai_api_key.get_secret_value(),
+        settings.s3_secret_key.get_secret_value(),
+        settings.qdrant_api_key.get_secret_value(),
+        settings.langfuse_secret_key.get_secret_value(),
+        settings.langfuse_public_key.get_secret_value(),
+        settings.runtime_database_password.get_secret_value(),
+        settings.worker_database_password.get_secret_value(),
+        settings.database_url,
+        settings.redis_url,
+        settings.migration_database_url.get_secret_value(),
+    ]
+    for url in (
+        settings.database_url,
+        settings.redis_url,
+        settings.migration_database_url.get_secret_value(),
+    ):
+        password = urlsplit(url).password
+        if password:
+            secrets.extend([password, unquote(password)])
+    for secret in sorted(set(secrets), key=len, reverse=True):
+        if secret:
+            text = text.replace(secret, "[REDACTED]")
+    return _CREDENTIAL_PATTERN.sub("[REDACTED]", text)
+
+
+def capture_content(
+    settings: Settings, *, input_text: str | None = None, output_text: str | None = None
+) -> None:
+    """Set Langfuse IO only on explicitly instrumented chat spans, never in logs."""
+    if not content_enabled(settings):
+        return
+    span = trace.get_current_span()
+    if not span.is_recording():
+        return
+    try:
+        for field, value in (("input", input_text), ("output", output_text)):
+            if value is not None:
+                safe = _redact_content(value, settings)
+                if len(safe) > 32000:
+                    safe = safe[:32000] + "\n[TRUNCATED]"
+                span.set_attribute("langfuse.observation." + field, json.dumps(safe))
+    except Exception:
+        # Telemetry must never make a chat request fail.
+        record_event("telemetry.content", outcome="unavailable")
 
 
 def new_request() -> str:

@@ -125,7 +125,8 @@ docker compose up -d --build --remove-orphans
 
 Langfuse is the hosted observability destination. Export is disabled by default and
 requires explicit consent plus locally configured project credentials. See the
-[setup guide](docs/operations/observability.md). No prompt/PDF content capture is enabled. Token counts come from the
+[setup guide](docs/operations/observability.md). Optional chat content capture is
+controlled by `LANGFUSE_CAPTURE_CONTENT`, defaulting to false. Token counts come from the
 provider; estimated cost is unavailable until operator-verified prices are supplied.
 
 See [final architecture](docs/architecture/final-review.md),

@@ -3,7 +3,10 @@
 Phase 6 keeps the modular monolith, PostgreSQL transaction boundary and separate
 Redis/Dramatiq worker. It adds manual OpenTelemetry spans instead of automatic SDK,
 SQL or HTTP-client capture: private prompts, bind parameters, PDF text, object keys,
-headers, identifiers and provider exception strings never enter telemetry attributes.
+headers and provider exception strings are excluded from telemetry attributes by default.
+The later explicit content-capture option permits bounded, redacted chat questions,
+rewrites, selected evidence, committed answers and conversation session IDs after
+authorization. All other instrumentation remains metadata-only.
 An allowlist bounds attributes; HTTP traces use route templates and operation enums.
 W3C trace context is stored with the durable SQL outbox job, then restored in the
 worker. A job remains recoverable without an active trace or available exporter.

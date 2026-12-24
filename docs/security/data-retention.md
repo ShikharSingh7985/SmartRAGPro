@@ -28,3 +28,10 @@ S3 versioning, backups, database WAL, provider retention and host snapshots can 
 copies beyond application deletion. The local stack does not configure backup expiry
 or provider zero-retention. Production requires documented encrypted backup retention,
 restore-time deletion replay and a provider agreement. No legal-compliance claim is made.
+
+## Hosted chat tracing retention
+
+When `LANGFUSE_CAPTURE_CONTENT=true`, selected chat content is copied to the configured
+Langfuse project. The operator must restrict project access and manage hosted deletion
+and retention independently of local document, account and conversation deletion.
+Disable the flag and recreate the API to stop future content export.

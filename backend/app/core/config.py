@@ -102,6 +102,7 @@ class Settings(BaseSettings):
     telemetry_sample_ratio: float = Field(default=0.1, ge=0, le=1)
     langfuse_enabled: bool = False
     langfuse_export_consent: bool = False
+    langfuse_capture_content: bool = False
     langfuse_base_url: str = "https://cloud.langfuse.com"
     langfuse_project_id: str = ""
     langfuse_public_key: SecretStr = SecretStr("")
@@ -148,6 +149,8 @@ class Settings(BaseSettings):
                 or url.fragment
             ):
                 raise ValueError("Configure the HTTPS Langfuse Cloud base URL for your region")
+        if self.langfuse_capture_content and not self.langfuse_enabled:
+            raise ValueError("Content capture requires enabled Langfuse and export consent")
         if self.environment == "production" and (
             "*" in self.allowed_hosts or "*" in self.cors_origins
         ):

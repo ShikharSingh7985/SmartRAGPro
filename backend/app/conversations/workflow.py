@@ -21,7 +21,7 @@ from backend.app.conversations.memory import (
     truncate,
 )
 from backend.app.conversations.rewriting import rewrite_followup
-from backend.app.core.telemetry import observed, record_event
+from backend.app.core.telemetry import capture_content, observed, record_event
 from backend.app.models.entities import Conversation, Document, Message
 from backend.app.schemas.api import Question
 from backend.app.security.content import inspect_content, safe_memory, unsafe_output
@@ -126,6 +126,7 @@ def build_graph(
             query, topic = "", ""
             clarification = "Please rephrase your question about the selected documents."
         timings["rewrite"] = (perf_counter() - start) * 1000
+        capture_content(settings, input_text=state["current_message"], output_text=query)
         if settings.environment == "development" and settings.chat_trace_queries:
             logger.debug("Query original=%r rewritten=%r", state["current_message"], query)
         return {"rewritten_question": query, "topic": topic, "clarification": clarification}
@@ -199,6 +200,14 @@ def build_graph(
         )
         if state["plan"]["compare"] and len({e["document_id"] for e in selected}) < 2:
             return {"evidence": [], "errors": ["insufficient_comparison_evidence"]}
+        capture_content(
+            settings,
+            input_text=state["rewritten_question"],
+            output_text="\n\n".join(
+                f"[{e['source']}] {e['filename']}, page {e['page']}:\n{e['excerpt']}"
+                for e in selected
+            ),
+        )
         return {"evidence": selected}
 
     def generate(state: ConversationState) -> dict[str, Any]:
