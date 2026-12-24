@@ -110,6 +110,7 @@ services:
       target: frontend
     environment:
       API_BASE_URL: http://api:8000
+      BROWSER_LOGIN_URL: ${BROWSER_LOGIN_ORIGIN:-http://localhost:8000}
     command: [streamlit, run, frontend/app.py, --server.address=0.0.0.0, --server.port=8501, --browser.gatherUsageStats=false, --server.maxUploadSize=20]
     ports: ["127.0.0.1:8501:8501"]
     depends_on:

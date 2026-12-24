@@ -22,7 +22,8 @@ inspections contain reason metadata and cascade with document deletion. Refresh 
 expire at their absolute expiry; consumed credentials remain until then for reuse
 detection. Dispatcher maintenance is idempotent. Embedding caches are bounded, expire
 within the configured TTL, and remain inaccessible to revoked users; memory copies
-are not guaranteed cryptographically erased.
+are not guaranteed cryptographically erased. Opaque browser session records in Redis
+expire after `REFRESH_TOKEN_DAYS`; account revocation prevents their use immediately.
 
 S3 versioning, backups, database WAL, provider retention and host snapshots can retain
 copies beyond application deletion. The local stack does not configure backup expiry

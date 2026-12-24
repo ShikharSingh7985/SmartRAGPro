@@ -11,12 +11,15 @@ import streamlit as st
 
 st.set_page_config(page_title="SmartRAG Pro", page_icon="📚", layout="wide")
 BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8000")
+BROWSER_LOGIN_URL = os.environ.get("BROWSER_LOGIN_URL", "http://localhost:8000")
+BROWSER_COOKIE = "smartrag_browser_session"
 
 
 def remember_tokens(result: dict[str, Any]) -> None:
     # Server-side Streamlit session only. Never put credentials in URLs or browser storage.
     st.session_state["token"] = result["access_token"]
-    st.session_state["refresh_token"] = result["refresh_token"]
+    if "refresh_token" in result:
+        st.session_state["refresh_token"] = result["refresh_token"]
     st.session_state["expires_at"] = time.time() + result["expires_in"]
 
 
@@ -32,16 +35,24 @@ def refresh_session(*, expected_token: str | None = None) -> None:
 
 def _refresh_session() -> None:
     try:
-        response = httpx.post(
-            BASE_URL + "/api/v1/auth/refresh",
-            json={"refresh_token": st.session_state["refresh_token"]},
-            timeout=30,
-        )
+        if st.session_state.get("browser_session"):
+            response = httpx.post(
+                BASE_URL + "/api/v1/auth/browser/resume",
+                json={"session": st.session_state["browser_session"]},
+                timeout=30,
+            )
+        else:
+            response = httpx.post(
+                BASE_URL + "/api/v1/auth/refresh",
+                json={"refresh_token": st.session_state["refresh_token"]},
+                timeout=30,
+            )
         response.raise_for_status()
         remember_tokens(response.json())
     except (httpx.HTTPError, ValueError, KeyError):
         # Do not retry an uncertain rotation: its one-use credential may already be consumed.
         st.session_state.clear()
+        st.session_state["browser_restore_attempted"] = True
         st.warning("Your session expired. Please sign in again.")
         st.stop()
 
@@ -70,6 +81,7 @@ def api(method: str, path: str, **kwargs: Any) -> Any:
             )
             if response.status_code == 401:
                 st.session_state.clear()
+                st.session_state["browser_restore_attempted"] = True
                 st.warning("Please sign in again.")
                 st.stop()
         if response.is_error:
@@ -101,13 +113,13 @@ def auth() -> None:
     st.title("SmartRAG Pro")
     st.caption("Private document conversations with page-level sources")
     login_tab, register_tab = st.tabs(["Sign in", "Create account"])
-    with login_tab, st.form("login", clear_on_submit=True):
-        email = st.text_input("Email")
-        password = st.text_input("Password", type="password")
-        if st.form_submit_button("Sign in", type="primary"):
-            result = api("POST", "/auth/login", json={"email": email, "password": password})
-            remember_tokens(result)
-            st.rerun()
+    with login_tab:
+        st.link_button(
+            "Sign in",
+            BROWSER_LOGIN_URL.rstrip("/") + "/api/v1/auth/browser/login",
+            type="primary",
+        )
+        st.caption("Your login stays active when you refresh the browser.")
     with register_tab, st.form("register", clear_on_submit=True):
         email = st.text_input("Email", key="register_email")
         password = st.text_input(
@@ -197,7 +209,33 @@ def document_list() -> None:
     )
 
 
+def restore_browser_session() -> None:
+    if "token" in st.session_state or st.session_state.get("browser_restore_attempted"):
+        return
+    st.session_state["browser_restore_attempted"] = True
+    handle = st.context.cookies.get(BROWSER_COOKIE)
+    if not handle:
+        return
+    try:
+        response = httpx.post(
+            BASE_URL + "/api/v1/auth/browser/resume", json={"session": handle}, timeout=30
+        )
+        if response.status_code == 401:
+            return
+        response.raise_for_status()
+        remember_tokens(response.json())
+        st.session_state["browser_session"] = handle
+    except (httpx.HTTPError, ValueError, KeyError):
+        st.warning("Could not restore your session. Refresh to try again.")
+
+
+def clear_login() -> None:
+    st.session_state.clear()
+    st.session_state["browser_restore_attempted"] = True
+
+
 def main() -> None:
+    restore_browser_session()
     if "token" not in st.session_state:
         auth()
         return
@@ -210,7 +248,7 @@ def main() -> None:
             st.rerun()
         if st.button("Log out"):
             api("POST", "/auth/logout")
-            st.session_state.clear()
+            clear_login()
             st.rerun()
         with st.expander("Account security"):
             with st.form("change-password", clear_on_submit=True):
@@ -222,14 +260,14 @@ def main() -> None:
                         "/auth/password",
                         json={"current_password": current_password, "new_password": new_password},
                     )
-                    st.session_state.clear()
+                    clear_login()
                     st.rerun()
             with st.form("delete-account", clear_on_submit=True):
                 confirmation = st.checkbox("Permanently delete my account and all documents")
                 password_confirmation = st.text_input("Confirm password", type="password")
                 if st.form_submit_button("Delete account", disabled=not confirmation):
                     api("DELETE", "/auth/account", json={"password": password_confirmation})
-                    st.session_state.clear()
+                    clear_login()
                     st.rerun()
     if page == "Documents":
         st.title("Your documents")

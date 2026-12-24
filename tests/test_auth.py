@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import Mock
 
 import jwt
 import pytest
@@ -27,6 +28,59 @@ def test_registration_login_logout(stack):
         == 201
     )
     assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+
+def test_browser_session_survives_refresh_and_is_revoked(stack):
+    import re
+
+    from backend.app.api.v1.browser_auth import COOKIE, session_key
+
+    client, _, resources = stack
+    authenticate(client)
+    if isinstance(resources.redis, Mock):
+        records = {}
+        resources.redis.setex.side_effect = lambda key, ttl, value: records.update({key: value})
+        resources.redis.get.side_effect = records.get
+    page = client.get("/api/v1/auth/browser/login")
+    assert page.status_code == 200
+    assert page.headers["referrer-policy"] == "same-origin"
+    assert "form-action 'self' http://localhost:8501" in page.headers["content-security-policy"]
+    csrf = re.search(r'name="csrf" value="([^"]+)"', page.text)[1]
+    form = {"email": "alice@example.com", "password": "strong-test-password", "csrf": csrf}
+    assert (
+        client.post(
+            "/api/v1/auth/browser/login", data=form, headers={"Origin": "https://evil.example"}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/browser/login",
+            data={**form, "csrf": "wrong"},
+            headers={"Origin": "http://localhost:8000"},
+        ).status_code
+        == 403
+    )
+    response = client.post(
+        "/api/v1/auth/browser/login",
+        data=form,
+        headers={"Origin": "http://localhost:8000"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "http://localhost:8501/"
+    handle = response.cookies[COOKIE]
+    cookie_header = response.headers.get_list("set-cookie")[0]
+    assert "HttpOnly" in cookie_header and "SameSite=lax" in cookie_header
+    assert handle not in str(resources.redis.get(session_key(handle, get_settings())))
+    for _ in range(2):
+        resumed = client.post("/api/v1/auth/browser/resume", json={"session": handle})
+        assert resumed.status_code == 200
+        headers = {"Authorization": "Bearer " + resumed.json()["access_token"]}
+        assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+    assert client.post("/api/v1/auth/browser/resume", json={"session": handle}).status_code == 401
     assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
 
 

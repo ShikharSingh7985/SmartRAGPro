@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.app.api.v1.browser_auth import router as browser_auth_router
 from backend.app.api.v1.ingestion import router as ingestion_router
 from backend.app.api.v1.routes import router
 from backend.app.core import telemetry
@@ -37,6 +38,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="SmartRAG Pro", version=build_info()["version"], lifespan=lifespan)
 app.include_router(router)
 app.include_router(ingestion_router)
+app.include_router(browser_auth_router)
 
 
 @app.exception_handler(StarletteHTTPException)

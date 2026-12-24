@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 from sqlalchemy import select
 from streamlit.testing.v1 import AppTest
@@ -6,6 +7,36 @@ from streamlit.testing.v1 import AppTest
 from backend.app.models.entities import Document, IngestionJob
 from backend.app.workers.ingestion import process_one
 from tests.conftest import authenticate
+
+
+def browser_session(stack, monkeypatch):
+    import re
+
+    import streamlit as st
+
+    from backend.app.api.v1.browser_auth import COOKIE
+
+    client, _, resources = stack
+    if isinstance(resources.redis, Mock):
+        records = {}
+        resources.redis.setex.side_effect = lambda key, ttl, value: records.update({key: value})
+        resources.redis.get.side_effect = records.get
+    page = client.get("/api/v1/auth/browser/login")
+    csrf = re.search(r'name="csrf" value="([^"]+)"', page.text)[1]
+    response = client.post(
+        "/api/v1/auth/browser/login",
+        data={"email": "alice@example.com", "password": "strong-test-password", "csrf": csrf},
+        headers={"Origin": "http://localhost:8000"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    cookie = response.cookies[COOKIE]
+    monkeypatch.setattr(st, "context", Mock(cookies={COOKIE: cookie}))
+
+    def resume(url, **kwargs):
+        return client.post("/api/v1" + url.split("/api/v1", 1)[1], json=kwargs["json"])
+
+    monkeypatch.setattr("httpx.post", resume)
 
 
 def test_streamlit_login_navigation_and_logout(stack, monkeypatch):
@@ -18,12 +49,12 @@ def test_streamlit_login_navigation_and_logout(stack, monkeypatch):
         return client.request(method, path, **kwargs)
 
     monkeypatch.setattr("httpx.request", request)
+    browser_session(stack, monkeypatch)
     app = AppTest.from_file(str(Path("frontend/app.py").resolve()), default_timeout=20).run()
     assert not app.exception
-    app.text_input[0].set_value("alice@example.com")
-    app.text_input[1].set_value("strong-test-password")
-    app.button[0].click().run()
-    assert not app.exception
+    assert any(title.value == "Ask your documents" for title in app.title)
+    # A fresh Streamlit WebSocket/session restores the same login from its browser cookie.
+    app = AppTest.from_file(str(Path("frontend/app.py").resolve()), default_timeout=20).run()
     assert any(title.value == "Ask your documents" for title in app.title)
     app.radio[0].set_value("Documents").run()
     assert any(title.value == "Your documents" for title in app.title)
@@ -31,6 +62,8 @@ def test_streamlit_login_navigation_and_logout(stack, monkeypatch):
     next(button for button in app.button if button.label == "Log out").click().run()
     assert not app.exception
     assert app.title[0].value == "SmartRAG Pro"
+    assert "token" not in app.session_state
+    app = AppTest.from_file(str(Path("frontend/app.py").resolve()), default_timeout=20).run()
     assert "token" not in app.session_state
 
 
@@ -61,10 +94,8 @@ def test_document_progress_refreshes_from_authenticated_api(stack, monkeypatch, 
 
     monkeypatch.setattr("httpx.request", request)
     monkeypatch.setattr(streamlit, "fragment", fragment)
+    browser_session(stack, monkeypatch)
     app = AppTest.from_file(str(Path("frontend/app.py").resolve()), default_timeout=20).run()
-    app.text_input[0].set_value("alice@example.com")
-    app.text_input[1].set_value("strong-test-password")
-    app.button[0].click().run()
     app.radio[0].set_value("Documents").run()
     assert not app.exception
     assert "15s" in intervals

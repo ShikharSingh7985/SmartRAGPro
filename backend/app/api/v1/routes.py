@@ -81,6 +81,13 @@ def login(
     settings: Settings = Depends(get_settings),
     resources: Resources = Depends(get_resources),
 ) -> TokenOut:
+    user = authenticate_credentials(db, resources, body)
+    result = issue_pair(db, user, settings)
+    db.commit()
+    return result
+
+
+def authenticate_credentials(db: Session, resources: Resources, body: Credentials) -> User:
     account_rate(resources, str(body.email), "login")
     user = db.scalar(
         select(User).where(User.email == str(body.email).strip().casefold()).with_for_update()
@@ -92,10 +99,8 @@ def login(
         raise HTTPException(401, "Incorrect email or password")
     if hasher.check_needs_rehash(user.password_hash):
         user.password_hash = hasher.hash(body.password)
-    result = issue_pair(db, user, settings)
     db.add(AuditEvent(actor_id=user.id, event="login_succeeded"))
-    db.commit()
-    return result
+    return user
 
 
 @router.post("/auth/refresh", response_model=TokenOut, tags=["auth"])

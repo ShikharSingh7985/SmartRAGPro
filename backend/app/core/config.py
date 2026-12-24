@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     jwt_audience: str = "smartrag-pro-api"
     access_token_minutes: int = Field(default=30, ge=1, le=1440)
     refresh_token_days: int = Field(default=14, ge=1, le=30)
+    browser_app_url: str = "http://localhost:8501"
+    browser_login_origin: str = "http://localhost:8000"
     max_documents_per_user: int = Field(default=100, ge=1, le=1000)
     max_storage_bytes_per_user: int = Field(default=500 * 1024 * 1024, ge=1024)
     max_active_jobs_per_user: int = Field(default=3, ge=1, le=10)
@@ -118,6 +120,27 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def secure_configuration(self) -> "Settings":
+        for origin in (self.browser_app_url, self.browser_login_origin):
+            url = urlsplit(origin)
+            if (
+                not url.hostname
+                or url.username
+                or url.password
+                or url.query
+                or url.fragment
+                or url.path not in {"", "/"}
+                or (
+                    url.scheme != "https"
+                    and not (url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1"})
+                )
+                or (self.require_https and url.scheme != "https")
+            ):
+                raise ValueError("Browser origins must use HTTPS or local loopback HTTP")
+        if (
+            urlsplit(self.browser_app_url).hostname != urlsplit(self.browser_login_origin).hostname
+            or urlsplit(self.browser_app_url).scheme != urlsplit(self.browser_login_origin).scheme
+        ):
+            raise ValueError("Browser login and application must share a hostname")
         secret = self.jwt_secret.get_secret_value()
         if self.service_role == "api" and (len(secret) < 32 or "CHANGE_ME" in secret):
             raise ValueError("JWT_SECRET must be a unique random secret of at least 32 characters")

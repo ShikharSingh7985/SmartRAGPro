@@ -13,6 +13,10 @@
   source PDFs or provider exception strings. Keep private content out of tracing by
   default; explicitly authorized `LANGFUSE_CAPTURE_CONTENT` permits bounded, redacted
   chat questions, rewrites, selected evidence and committed answers only.
+- Browser sessions use host-only HttpOnly cookies, Redis HMAC-keyed fixed-expiry
+  records and account token-version checks. Preserve CSRF Origin/form validation,
+  Secure cookies on HTTPS and Bearer-only resource authorization. Never place
+  session handles in URLs or JavaScript-accessible storage.
 - Store secrets in ignored environment configuration; never commit `.env`, uploads,
   databases, keys, personal PDFs, generated caches or binaries.
 - Deletion must revoke retrieval, remove derived conversation text and queue retryable

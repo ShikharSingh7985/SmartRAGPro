@@ -28,7 +28,9 @@ docker compose up --build -d
 
 Open http://localhost:8501, register, upload a PDF and watch its status update every 15 seconds,
 select ready documents, create a chat, and ask questions and follow-ups. Saved chats
-restore their document selection and context after login or restart. API docs:
+restore their document selection and context after login or restart. Browser login
+survives tab refreshes for up to the configured 14-day session lifetime. Use the
+Sign in link once to establish the browser cookie. API docs:
 http://localhost:8000/docs. Health: `/health/live` and `/health/ready`.
 Logout revokes all sessions. Deleting a source clears derived history and checkpoints
 while preserving conversation shells for recovery with available documents.

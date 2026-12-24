@@ -192,6 +192,15 @@ public synthetic PDF verified exact input/output readback, rewrite and evidence 
 and the same session ID in hosted Langfuse. Focused native regression: 49 passed,
 one skipped; Ruff and mypy passed. No previous traces were backfilled.
 
+### Browser session restoration
+
+Added a FastAPI browser login bridge, opaque HttpOnly cookie and fixed-expiry Redis
+session records with account token-version revocation. The existing bearer-token
+API and refresh rotation remain intact. The focused auth, frontend, security and
+observability suite passed 83 tests (four skips). Headless Chrome verified sign-in,
+reload, second-tab restoration and logout revocation on the real local stack after
+correcting the browser login form's Origin and redirect policy.
+
 ### Hosted observability migration
 
 The local monitoring stack has been retired at the user's request. Direct, opt-in

@@ -34,7 +34,8 @@ class RequestBoundary:
             await self.app(scope, receive, send)
             return
         total = 0
-        maximum = get_settings().max_upload_bytes + 1024 * 1024
+        settings = get_settings()
+        maximum = settings.max_upload_bytes + 1024 * 1024
         rejected = False
         rejection_sent = False
 
@@ -66,7 +67,12 @@ class RequestBoundary:
                         (b"x-content-type-options", b"nosniff"),
                         (b"cache-control", b"no-store"),
                         (b"x-frame-options", b"DENY"),
-                        (b"referrer-policy", b"no-referrer"),
+                        (
+                            b"referrer-policy",
+                            b"same-origin"
+                            if scope.get("path") == "/api/v1/auth/browser/login"
+                            else b"no-referrer",
+                        ),
                         (
                             b"content-security-policy",
                             (
@@ -75,6 +81,11 @@ class RequestBoundary:
                                 b"style-src https://cdn.jsdelivr.net 'unsafe-inline'; "
                                 b"img-src https://fastapi.tiangolo.com data:; connect-src 'self'"
                                 if scope.get("path") in {"/docs", "/redoc"}
+                                else (
+                                    "default-src 'none'; frame-ancestors 'none'; "
+                                    "form-action 'self' " + settings.browser_app_url.rstrip("/")
+                                ).encode()
+                                if scope.get("path") == "/api/v1/auth/browser/login"
                                 else b"default-src 'none'; frame-ancestors 'none'"
                             ),
                         ),

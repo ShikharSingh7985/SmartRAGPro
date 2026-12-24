@@ -3,7 +3,12 @@
 {$PUBLIC_DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy 127.0.0.1:8501
+	handle /api/v1/auth/browser/login {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8501
+	}
 }
 
 {$API_DOMAIN} {
