@@ -565,13 +565,15 @@ def test_optional_malware_scanner_protocol(stack, tmp_path, monkeypatch, reply):
     connection = MagicMock()
     connection.__enter__.return_value = connection
     connection.recv.return_value = reply
-    monkeypatch.setattr("socket.create_connection", lambda *args, **kwargs: connection)
     settings = resources.settings.model_copy(update={"clamav_enabled": True})
-    if reply == b"stream: OK\x00":
-        scan_file(source, settings)
-    else:
-        with pytest.raises((InvalidDocument, ProcessingDependencyError)):
+    # Restore the socket before the real-service fixture performs network cleanup.
+    with monkeypatch.context() as patch:
+        patch.setattr("socket.create_connection", lambda *args, **kwargs: connection)
+        if reply == b"stream: OK\x00":
             scan_file(source, settings)
+        else:
+            with pytest.raises((InvalidDocument, ProcessingDependencyError)):
+                scan_file(source, settings)
 
 
 def test_postgres_runtime_roles_are_limited(stack):

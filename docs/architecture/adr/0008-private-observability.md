@@ -4,15 +4,16 @@ Phase 6 keeps the modular monolith, PostgreSQL transaction boundary and separate
 Redis/Dramatiq worker. It adds manual OpenTelemetry spans instead of automatic SDK,
 SQL or HTTP-client capture: private prompts, bind parameters, PDF text, object keys,
 headers, identifiers and provider exception strings never enter telemetry attributes.
-An allowlist bounds attributes; metric labels use route templates and operation enums.
+An allowlist bounds attributes; HTTP traces use route templates and operation enums.
 W3C trace context is stored with the durable SQL outbox job, then restored in the
 worker. A job remains recoverable without an active trace or available exporter.
 
-Prometheus and local Tempo/Grafana are optional Compose services. Async bounded OTLP
-queues may drop traces under pressure; core requests do not wait for delivery.
+Async bounded OTLP queues may drop traces under pressure; core requests do not wait
+for delivery. The hosted tracing service is the sole telemetry destination.
 Langfuse receives the same metadata-only spans through its supported OTLP endpoint,
 without a second orchestration SDK. Export is disabled unless two explicit flags
-and credentials are configured. Hosted delivery is not verified without that service.
+and credentials are configured. Hosted v4 delivery and exact trace-ID readback have
+been verified using a synthetic metadata-only observation.
 No LangSmith prompt capture or third-party tracing callback is enabled.
 
 Live acceptance exposed an overly broad abstention on a partly answerable follow-up:
@@ -38,5 +39,4 @@ preserves an inaccessible deleting document and a failed recoverable job. The tr
 operator command requeues cleanup; it does not expose an administrative HTTP endpoint.
 
 References: [OTel Python](https://opentelemetry.io/docs/languages/python/instrumentation/),
-[Langfuse OTLP](https://langfuse.com/integrations/native/opentelemetry),
-[Tempo configuration](https://grafana.com/docs/tempo/latest/configuration/).
+[Langfuse OTLP](https://langfuse.com/integrations/native/opentelemetry).

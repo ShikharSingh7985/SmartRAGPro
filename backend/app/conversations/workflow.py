@@ -21,7 +21,7 @@ from backend.app.conversations.memory import (
     truncate,
 )
 from backend.app.conversations.rewriting import rewrite_followup
-from backend.app.core.telemetry import EVENTS, VALUES, observed
+from backend.app.core.telemetry import observed, record_event
 from backend.app.models.entities import Conversation, Document, Message
 from backend.app.schemas.api import Question
 from backend.app.security.content import inspect_content, safe_memory, unsafe_output
@@ -253,6 +253,8 @@ def build_graph(
                 settings.s3_secret_key.get_secret_value(),
                 settings.openai_api_key.get_secret_value(),
                 settings.qdrant_api_key.get_secret_value(),
+                settings.langfuse_secret_key.get_secret_value(),
+                settings.langfuse_public_key.get_secret_value(),
             ],
         ):
             raise HTTPException(
@@ -267,22 +269,22 @@ def build_graph(
             return {"citations": []}
         cited = {int(number) for number in re.findall(r"\[(\d+)\]", state["generation"])}
         if not cited or not cited.issubset({e["source"] for e in state["evidence"]}):
-            EVENTS.labels("citation.validation", "failed").inc()
+            record_event("citation.validation", outcome="failed")
             raise HTTPException(502, "Model returned an answer without valid source references")
         return {"citations": [e for e in state["evidence"] if e["source"] in cited]}
 
     def persist(state: ConversationState) -> dict[str, Any]:
-        EVENTS.labels(
+        record_event(
             "chat.continuity",
-            "clarification"
+            outcome="clarification"
             if state["clarification"] and state["is_followup"]
             else "resolved"
             if state["is_followup"]
             else "standalone",
-        ).inc()
-        VALUES.labels("evidence_count").observe(len(state["citations"]))
+        )
+        record_event("chat.citations", count=len(state["citations"]))
         for category in state["errors"]:
-            EVENTS.labels("chat.signal", category).inc()
+            record_event("chat.signal", outcome=category)
         position = (
             db.scalar(
                 select(func.coalesce(func.max(Message.position), 0)).where(

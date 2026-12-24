@@ -95,21 +95,17 @@ current live acceptance, monitoring, restart and PostgreSQL restore evidence.
 No universal prompt-injection immunity or production disaster-recovery claim is made.
 
 Unavailable: human-reviewed semantic evaluation, real-provider concurrent load,
-hosted Langfuse delivery, public TLS/cloud endpoint, full object/vector restore,
+public TLS/cloud endpoint, full object/vector restore,
 production RPO/RTO, provider billing/cost calibration and target-host capacity.
 
-## Operational metrics snapshot
+## Hosted observability
 
-Prometheus counters since the latest API process start, not an isolated
-billing ledger or peak-memory measurement. Missing values remain unavailable.
-
-| Metric | Measured value |
-|---|---:|
-| input_tokens_since_api_start | 1088.0 |
-| output_tokens_since_api_start | 80.0 |
-| api_process_rss_bytes | 327086080.0 |
-| api_process_cpu_seconds | 12.27 |
-| query_embedding_cache_hit_rate | unavailable |
+The local monitoring stack has been retired. Hosted Langfuse v4 delivery and
+exact trace-ID readback passed on 2026-12-24 for a synthetic verification span.
+See `evaluation/release/langfuse.json`. The application acceptance rerun passed 24/24
+checks (including 10/10 hosted trace checks) using real services and Gemini on public
+synthetic PDFs. `evaluation/release/langfuse-application-retry.json` records the result;
+the initial run is retained alongside it. Earlier benchmark results remain historical.
 
 ## Persistent conversational acceptance
 

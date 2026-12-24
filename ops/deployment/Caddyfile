@@ -8,7 +8,7 @@
 
 {$API_DOMAIN} {
 	header Strict-Transport-Security "max-age=31536000"
-	@private path /metrics /docs* /redoc* /openapi.json /health/ready
+	@private path /docs* /redoc* /openapi.json /health/ready
 	respond @private 404
 	reverse_proxy 127.0.0.1:8000
 }

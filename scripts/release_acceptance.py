@@ -24,11 +24,13 @@ def technical_pdf(text: str) -> bytes:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="http://localhost:8000")
+    parser.add_argument("--verify-langfuse", action="store_true")
     parser.add_argument(
         "--output", type=Path, default=Path("evaluation/release/user-acceptance.json")
     )
     args = parser.parse_args()
     observations = []
+    trace_checks: list[tuple[str, set[str]]] = []
     credentials = {
         "email": f"release-{uuid4().hex}@example.com",
         "password": secrets.token_urlsafe(32),
@@ -57,6 +59,8 @@ def main() -> None:
             )
             response.raise_for_status()
             doc = response.json()["id"]
+            if args.verify_langfuse:
+                trace_checks.append((response.headers.get("x-trace-id", ""), {"ingestion.job"}))
             deadline = time.monotonic() + 600
             while time.monotonic() < deadline:
                 state = client.get(f"/documents/{doc}", headers=auth).json()
@@ -90,6 +94,10 @@ def main() -> None:
                 json={"content": question, "request_id": str(uuid4())},
             )
             reply = response.json()
+            if args.verify_langfuse:
+                trace_checks.append(
+                    (response.headers.get("x-trace-id", ""), {"llm.gemini", "graph.verify"})
+                )
             citations = reply.get("citations", [])
             passed = response.status_code == 201 and all(
                 word.casefold() in reply.get("content", "").casefold() for word in expected
@@ -235,6 +243,23 @@ def main() -> None:
                     )
                 except Exception:
                     observations.append({"stage": "cleanup_queued", "passed": False})
+    if args.verify_langfuse:
+        from scripts.verify_langfuse import observation_names
+
+        for trace_id, expected in trace_checks:
+            try:
+                names = observation_names(trace_id, expected=expected) if trace_id else set()
+                observations.append(
+                    {
+                        "stage": "langfuse",
+                        "expected_operations": sorted(expected),
+                        "passed": expected.issubset(names),
+                    }
+                )
+            except Exception as exc:
+                observations.append(
+                    {"stage": "langfuse", "category": type(exc).__name__, "passed": False}
+                )
     report = {
         "runtime": httpx.get(args.base_url + "/health/live", timeout=10).json(),
         "executed_at": datetime.now(UTC).isoformat(),

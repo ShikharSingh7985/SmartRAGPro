@@ -18,9 +18,8 @@ failures remain in `evaluation/security/` rather than being deleted.
 | Independent human-reviewed answer faithfulness | NOT VERIFIED | Deterministic answer/citation proxies only |
 | Prompt-injection enforcement | PASS | 32 deterministic policy cases; live mixed-poison normal question |
 | General prompt-injection immunity | NOT VERIFIED | Not a finite-suite guarantee; heuristics have residual risk |
-| Local OTel, private OTLP delivery and correlated logs | PASS | Export-failure/privacy tests; traces reach Tempo |
-| Prometheus targets and Grafana dashboard | PASS | Three healthy scrape targets; provisioned dashboard API |
-| Hosted Langfuse delivery | NOT VERIFIED | Disabled; endpoint credentials and export consent required |
+| Content-free OTel and correlated logs | PASS | Seven focused observability/recovery tests passed during local monitoring removal; full acceptance pending |
+| Hosted Langfuse delivery | PASS | Synthetic delivery plus 10/10 application traces verified via hosted v2 observations API on 2026-12-24 |
 | Non-root API/worker/frontend builds and startup | PASS | Actual Compose build and health checks |
 | Local PostgreSQL backup and restore | PASS | Checksum and restored canary in disposable smartrag_test |
 | Full off-host SQL/S3/Qdrant restore with RPO/RTO | NOT VERIFIED | Operator backup destination and drill needed |
@@ -34,7 +33,7 @@ failures remain in `evaluation/security/` rather than being deleted.
 | Public HTTPS deployment | NOT VERIFIED | No hosting destination/domain/budget configured |
 | Host proxy / production Compose syntax | PASS | Caddy 2.11.9 network-isolated validation and Compose config check; no certificate issued |
 | Browser-driven Streamlit interaction | NOT VERIFIED | Frontend container health verified; acceptance exercises its authenticated REST backend |
-| Production alert notifications | NOT VERIFIED | Prometheus rules supplied; receiver/on-call setup pending |
+| Production alert notifications | NOT VERIFIED | Platform receiver/on-call setup pending |
 | v1.0.0 tag | NOT VERIFIED | Withheld while release gates remain open |
 
 Production next actions: select hosting and region/budget, configure TLS/secret

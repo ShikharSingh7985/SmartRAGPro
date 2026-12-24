@@ -77,7 +77,8 @@ def main() -> None:
         "historical_vectorizer_memory": quality["memory"],
         "live_acceptance": {"ingestion": ingestion, "questions": questions},
         "load": load,
-        "monitoring": read(ROOT / "monitoring.json"),
+        "langfuse": read(ROOT / "langfuse.json"),
+        "langfuse_application": read(ROOT / "langfuse-application-retry.json"),
         "restore": read(ROOT / "restore.json"),
         "conversation_restart": read(ROOT / "conversations.json"),
         "security_acceptance": read(ROOT / "security-acceptance.json"),
@@ -86,7 +87,7 @@ def main() -> None:
             "Production network throughput and live-model concurrent load",
             "Time to first streamed token (no token streaming)",
             "Current acceptance per-call billing costs and provider-throttle load",
-            "Hosted Langfuse delivery, public cloud/TLS deployment",
+            "Public cloud/TLS deployment",
             "S3/Qdrant off-host restore and production RPO/RTO",
         ],
     }
@@ -257,25 +258,16 @@ def main() -> None:
         "No universal prompt-injection immunity or production disaster-recovery claim is made.",
         "",
         "Unavailable: human-reviewed semantic evaluation, real-provider concurrent load,",
-        "hosted Langfuse delivery, public TLS/cloud endpoint, full object/vector restore,",
+        "public TLS/cloud endpoint, full object/vector restore,",
         "production RPO/RTO, provider billing/cost calibration and target-host capacity.",
     ]
-    snapshot = (report["monitoring"] or {}).get("metrics_snapshot", {})
-    if snapshot:
-        lines += [
-            "",
-            "## Operational metrics snapshot",
-            "",
-            "Prometheus counters since the latest API process start, not an isolated",
-            "billing ledger or peak-memory measurement. Missing values remain unavailable.",
-            "",
-            "| Metric | Measured value |",
-            "|---|---:|",
-            *[
-                f"| {name} | {value if value is not None else 'unavailable'} |"
-                for name, value in snapshot.items()
-            ],
-        ]
+    lines += [
+        "",
+        "## Hosted observability",
+        "",
+        "Langfuse delivery evidence: `evaluation/release/langfuse.json`. "
+        + ("Recorded; inspect the result for scope." if report["langfuse"] else "NOT VERIFIED."),
+    ]
     conversation = report["conversation_restart"]
     if conversation:
         lines += [

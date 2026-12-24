@@ -1,14 +1,10 @@
 import logging
-import time
 
 from opentelemetry.trace import StatusCode
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from backend.app.core.errors import SafeErrorResponse
 from backend.app.core.telemetry import (
-    ACTIVE,
-    HTTP_SECONDS,
-    REQUESTS,
     new_request,
     operation,
     request_id,
@@ -20,15 +16,14 @@ class TelemetryHTTP:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope.get("path") == "/metrics":
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         identifier = new_request()
         token = request_id.set(identifier)
-        started = time.perf_counter()
         status = 500
         response_started = False
-        ACTIVE.inc()
+        trace_identifier = ""
         method = scope.get("method", "OTHER")
         if method not in {"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"}:
             method = "OTHER"
@@ -41,6 +36,8 @@ class TelemetryHTTP:
                 message["headers"] = list(message.get("headers", [])) + [
                     (b"x-request-id", identifier.encode())
                 ]
+                if trace_identifier:
+                    message["headers"].append((b"x-trace-id", trace_identifier.encode()))
             await send(message)
 
         # Do not trust client baggage or arbitrary correlation IDs.
@@ -48,6 +45,9 @@ class TelemetryHTTP:
             "http.request",
             details={"http.request.method": method, "request.id": identifier},
         ) as span:
+            context = span.get_span_context()
+            if context.is_valid and context.trace_flags.sampled:
+                trace_identifier = f"{context.trace_id:032x}"
             try:
                 await self.app(scope, receive, correlated)
             except Exception as exc:
@@ -67,12 +67,6 @@ class TelemetryHTTP:
                 )(scope, receive, correlated)
             finally:
                 route = getattr(scope.get("route"), "path", "unmatched")
-                method = scope.get("method", "OTHER")
-                if method not in {"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"}:
-                    method = "OTHER"
-                REQUESTS.labels(method, route, str(status)).inc()
-                HTTP_SECONDS.labels(method, route).observe(time.perf_counter() - started)
-                ACTIVE.dec()
                 span.set_attribute("http.route", route)
                 span.set_attribute("http.response.status_code", status)
                 if status >= 500:

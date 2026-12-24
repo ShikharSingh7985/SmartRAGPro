@@ -14,6 +14,10 @@ from dotenv import dotenv_values
 def main() -> None:
     path = Path(".env")
     values = {key: value for key, value in dotenv_values(path).items() if value is not None}
+    # Remove retired local telemetry settings when upgrading an existing installation.
+    retired = {"METRICS_ENABLED", "METRICS_PORT", "TELEMETRY_ENDPOINT", "LANGFUSE_ENDPOINT"}
+    for key in retired:
+        values.pop(key, None)
     database = values.get("MIGRATION_DATABASE_URL") or values["DATABASE_URL"]
     if (
         urlsplit(database).hostname != "postgres"
@@ -40,7 +44,11 @@ def main() -> None:
     )
     additions["REDIS_URL"] = "redis://:" + additions["REDIS_PASSWORD"] + "@redis:6379/0"
     # Preserve comments and every unrelated setting, including existing provider keys.
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = [
+        line
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.partition("=")[0].strip() not in retired
+    ]
     for key, value in additions.items():
         replacement = f"{key}={value}"
         matches = [i for i, line in enumerate(lines) if line.startswith(key + "=")]
@@ -54,8 +62,6 @@ def main() -> None:
     values.update(additions)
     root = Path(".docker-local")
     root.mkdir(exist_ok=True)
-    if not (root / "grafana-password").exists():
-        (root / "grafana-password").write_text(secrets.token_urlsafe(32), encoding="utf-8")
     privileged = {
         "MIGRATION_DATABASE_URL",
         "RUNTIME_DATABASE_PASSWORD",

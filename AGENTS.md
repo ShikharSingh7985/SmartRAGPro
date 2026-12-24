@@ -114,9 +114,10 @@ runtime envs with python -m scripts.configure_security after editing .env; never
 those generated files. Keep threat model and residual-risk reports accurate.
 Phase 6: production operations. Later scopes may be revised by user specifications.
 Phase 6 is explicitly authorized in the current project. Preserve content-free
-OTel instrumentation, bounded exporter queues and metric labels. Never add automatic
+OTel instrumentation and bounded exporter queues. Never add automatic
 prompt/body/header/SQL capture. Hosted Langfuse needs explicit export consent and
-credentials. Keep metrics/dashboards private. Provider token usage is not an estimate;
+credentials. Langfuse Cloud is the sole tracing destination. Preserve service health
+checks and backend authorization. Provider token usage is not an estimate;
 cost requires verified prices. Do not claim TTFT while responses are not streamed.
 Run tests/test_observability.py, tests/test_operational_recovery.py and the real-service
 suite after operational changes. Load experiments in tests/benchmark_load.py use

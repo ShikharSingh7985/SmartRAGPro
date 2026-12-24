@@ -17,7 +17,7 @@ Retrieval alternatives and their measured limitations are in `evaluation/`.
 
 Phase 6 keeps these boundaries and instruments their actual execution paths. API
 contracts remain under `/api/v1`; operational endpoints are `/health/live`,
-`/health/ready` and private `/metrics`. Errors retain the compatible `detail` field
+`/health/ready`. Errors retain the compatible `detail` field
 and add a safe category, retryable flag and generated correlation ID. Streamlit
 remains a REST client and never establishes authorization itself.
 
@@ -40,13 +40,8 @@ flowchart LR
   Worker --> Objects
   Worker --> Q
   Worker --> Parse[Docling / PyMuPDF / selective OCR]
-  API -. metadata only .-> Collector[OTel Collector]
-  Worker -. durable trace context .-> Collector
-  Collector --> Tempo
-  API -. metrics .-> Prometheus
-  Worker -. metrics .-> Prometheus
-  Prometheus --> Grafana
-  Tempo --> Grafana
+  API -. metadata only .-> Langfuse[Langfuse Cloud]
+  Worker -. durable trace context .-> Langfuse
 ```
 
 Deviations are intentional: local S3 uses SeaweedFS; the reranker is a bounded

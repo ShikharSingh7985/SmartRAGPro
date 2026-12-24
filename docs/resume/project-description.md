@@ -1,8 +1,7 @@
 # SmartRAG Pro — Persistent document-grounded AI assistant
 
 Python 3.12 · FastAPI · Streamlit · LangGraph · Gemini · PostgreSQL/SQLAlchemy/Alembic ·
-Qdrant · Redis/Dramatiq · S3 · Docling/PyMuPDF/Tesseract · OpenTelemetry · Prometheus ·
-Grafana · Docker · GitHub Actions
+Qdrant · Redis/Dramatiq · S3 · Docling/PyMuPDF/Tesseract · OpenTelemetry · Langfuse integration · Docker · GitHub Actions
 
 - Built a multi-user conversational RAG application with transactional PostgreSQL
   messages/checkpoints, document-scoped retrieval, source citations and durable
@@ -10,7 +9,7 @@ Grafana · Docker · GitHub Actions
 - Implemented rotating refresh sessions, tenant authorization, private storage,
   bounded processing and layered content-policy enforcement, validated through
   deterministic adversarial tests and real-service integration workflows.
-- Added privacy-preserving distributed tracing, operational dashboards, recoverable
+- Added privacy-preserving distributed tracing, recoverable
   cleanup and backup/restore tooling; benchmarked 1–25 synthetic concurrent clients
   against real infrastructure with explicitly isolated test providers.
 

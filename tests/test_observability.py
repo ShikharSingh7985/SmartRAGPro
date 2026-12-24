@@ -64,14 +64,20 @@ def test_safe_logs_drop_messages_arguments_and_exception_text():
     }
 
 
-def test_correlation_and_metrics_use_route_templates(stack):
+def test_correlation_and_trace_use_route_templates(stack, monkeypatch):
     client, _, _ = stack
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(telemetry, "_provider", provider)
     response = client.get("/api/v1/documents/00000000-0000-0000-0000-000000000000")
     UUID(response.headers["x-request-id"])
-    metrics = client.get("/metrics")
-    assert metrics.status_code == 200
-    assert "smartrag_http_requests_total" in metrics.text
-    assert "00000000-0000-0000-0000-000000000000" not in metrics.text
+    spans = exporter.get_finished_spans()
+    assert any(span.name == "http.request" for span in spans)
+    assert response.headers["x-trace-id"] == f"{spans[-1].context.trace_id:032x}"
+    assert "00000000-0000-0000-0000-000000000000" not in str([s.attributes for s in spans])
+    assert client.get("/metrics").status_code == 404
+    provider.shutdown()
 
 
 def test_export_failure_does_not_break_core_request(stack, monkeypatch):
@@ -98,7 +104,38 @@ def test_external_export_requires_explicit_consent_and_empty_prices_are_unavaila
         settings_type(langfuse_enabled=True, langfuse_export_consent=False)
 
 
-def test_unexpected_error_keeps_safe_body_correlation_and_actual_status():
+def test_langfuse_v4_export_configuration(stack, monkeypatch):
+    from unittest.mock import Mock
+
+    from backend.app.core.config import get_settings
+
+    settings = type(get_settings())(
+        telemetry_enabled=True,
+        langfuse_enabled=True,
+        langfuse_export_consent=True,
+        langfuse_project_id="test-project",
+        langfuse_public_key="test-public",
+        langfuse_secret_key="test-secret",
+        langfuse_base_url="https://us.cloud.langfuse.com/",
+    )
+    constructor = Mock(return_value=InMemorySpanExporter())
+    monkeypatch.setattr(telemetry, "OTLPSpanExporter", constructor)
+    monkeypatch.setattr(telemetry, "_configured", False)
+    monkeypatch.setattr(telemetry, "_provider", None)
+    telemetry.configure(settings)
+    constructor.assert_called_once_with(
+        endpoint="https://us.cloud.langfuse.com/api/public/otel/v1/traces",
+        timeout=2,
+        headers={
+            "Authorization": "Bearer test-secret",
+            "langfuse-project-id": "test-project",
+            "x-langfuse-ingestion-version": "4",
+        },
+    )
+    telemetry.shutdown()
+
+
+def test_unexpected_error_keeps_safe_body_correlation_and_actual_status(monkeypatch):
     from fastapi.testclient import TestClient
 
     from backend.app.core.telemetry_http import TelemetryHTTP
@@ -106,10 +143,16 @@ def test_unexpected_error_keeps_safe_body_correlation_and_actual_status():
     async def crash(scope, receive, send):
         raise RuntimeError("PRIVATE_PROVIDER_SECRET")
 
-    before = telemetry.REQUESTS.labels("GET", "unmatched", "503")._value.get()
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(telemetry, "_provider", provider)
     response = TestClient(TelemetryHTTP(crash)).get("/")
     assert response.status_code == 503
     assert response.headers["x-request-id"] == response.json()["request_id"]
     UUID(response.json()["request_id"])
     assert "PRIVATE_PROVIDER_SECRET" not in response.text
-    assert telemetry.REQUESTS.labels("GET", "unmatched", "503")._value.get() == before + 1
+    span = exporter.get_finished_spans()[0]
+    assert span.attributes["http.response.status_code"] == 503
+    assert span.status.status_code == telemetry.trace.StatusCode.ERROR
+    provider.shutdown()

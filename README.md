@@ -113,21 +113,19 @@ See [local hardening and validation](docs/security/local-hardening.md),
 ## Operations and release validation (Phase 6)
 
 The integrated application adds content-free OpenTelemetry spans, correlated JSON
-logs, Prometheus metrics, a provisioned Grafana dashboard and local Tempo tracing.
+logs and direct, consent-gated Langfuse Cloud trace export.
 SQL job trace context survives the API/worker boundary. Bounded model retries,
 worker heartbeats, finite cleanup retries and an operator recovery command improve
 outage handling. `/health/live` includes a package version and source fingerprint.
 
 ```powershell
 uv run python -m scripts.configure_security
-docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+docker compose up -d --build --remove-orphans
 ```
 
-Grafana: http://localhost:3000 (`admin`; generated password in ignored
-`.docker-local/grafana-password`). Prometheus: http://localhost:9090. Monitoring and
-infrastructure endpoints must stay private in hosted deployments. External Langfuse
-export is disabled by default and requires explicit consent plus locally configured
-credentials. No prompt/PDF content capture is enabled. Token counts come from the
+Langfuse is the hosted observability destination. Export is disabled by default and
+requires explicit consent plus locally configured project credentials. See the
+[setup guide](docs/operations/observability.md). No prompt/PDF content capture is enabled. Token counts come from the
 provider; estimated cost is unavailable until operator-verified prices are supplied.
 
 See [final architecture](docs/architecture/final-review.md),

@@ -143,7 +143,7 @@ were committed. This milestone preceded explicit Phase 6 authorization. See
 ## Phase 6 — Production operations (explicitly authorized)
 
 Implemented content-free OpenTelemetry with durable job trace context, consent-gated
-Langfuse export, Prometheus/Grafana/Tempo, safe JSON logs/errors, bounded provider and
+Langfuse export, safe JSON logs/errors, bounded provider and
 cleanup recovery, pool limits, worker health, source fingerprints, backup/restore
 tooling, expanded container/integration CI, synthetic load and real-provider acceptance.
 See the [final architecture review](architecture/final-review.md),
@@ -153,8 +153,8 @@ See the [final architecture review](architecture/final-review.md),
 The complete native and real-service suites pass; final machine-readable counts
 and execution times are in evaluation/release/summary.json and the generated report.
 Live acceptance passed four contextual turns across an actual API restart, eight
-security checks (including the educational-PDF false-positive regression), local
-scraping/dashboard/OTLP checks and a disposable PostgreSQL checksum/restore canary.
+security checks (including the educational-PDF false-positive regression) and
+a disposable PostgreSQL checksum/restore canary.
 Initial fourth-turn abstentions are preserved; prompt v3 now answers supported parts
 and explicitly identifies absent details. Unknown grouped citations cannot persist.
 Cached-embedding retrieval regression reproduced every historical quality metric.
@@ -182,3 +182,22 @@ No v1.0.0 tag or public deployment is claimed while the remaining gates are open
 
 Phases 1–6 have received explicit user scopes. Do not begin further work automatically.
 The project does not claim public production deployment merely from local validation.
+
+### Hosted observability migration
+
+The local monitoring stack has been retired at the user's request. Direct, opt-in
+Langfuse Cloud export is the sole observability destination. Existing request
+correlation, safe logs, job trace propagation and service health checks are retained.
+Hosted ingestion and readback passed for a synthetic trace on 2026-12-24.
+The live application rerun passed all 24 checks, including five ingestion traces
+and five Gemini/citation-verification traces. The initial lookup missed two operations
+on large traces; name-filtered observation queries corrected that verification gap.
+A four-turn live conversation initially abstained on the final example request.
+The updated grounded prompt passed all four turns on retry, including fresh-client
+restoration. Both initial and retry results are retained under `evaluation/release/`.
+The native suite reported 155 passed, eight skipped and one frontend timeout during
+container builds; both frontend tests then passed in isolation. The real-service suite
+reported 162 passed, two skipped and three fixture teardown errors; all three malware
+protocol cases passed after limiting the socket mock lifetime. The final focused
+observability/conversation/workflow run passed 47 tests with one skip. Ruff, formatting,
+mypy, container builds and health checks passed. These results have separate scopes.

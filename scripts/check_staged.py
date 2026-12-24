@@ -10,6 +10,7 @@ PATTERNS = {
     "Google API key": rb"AIza[0-9A-Za-z_-]{35}",
     "GitHub token": rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})",
     "OpenAI key": rb"sk-(?:proj-)?[A-Za-z0-9_-]{32,}",
+    "Langfuse secret key": rb"sk-lf-[A-Za-z0-9_-]{16,}",
     "AWS access key": rb"AKIA[0-9A-Z]{16}",
 }
 

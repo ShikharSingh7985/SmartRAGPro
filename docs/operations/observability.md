@@ -3,15 +3,11 @@
 Run `uv run python -m scripts.configure_security`, then:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+docker compose up -d --build --remove-orphans
 ```
 
-Grafana: http://localhost:3000, user `admin`, password in ignored
-`.docker-local/grafana-password`. Prometheus: http://localhost:9090. The provisioned
-SmartRAG dashboard uses real counters and histograms; Explore → Tempo searches traces.
-Collector, Tempo, worker metrics and dispatcher metrics have no published ports.
-Keep `/metrics` and all monitoring endpoints private behind an authenticated network
-in hosted environments. These interfaces contain operational metadata.
+Langfuse Cloud is the observability destination. The main Compose stack includes
+all application services. No local monitoring containers are required.
 
 The API supplies generated `X-Request-ID` values. JSON logs contain timestamp,
 severity, service, request/trace ID, operation, safe metadata and error category.
@@ -23,31 +19,46 @@ Spans cover API requests, SQL timing without statements, storage operations, PDF
 inspection/extraction, OCR, chunking, embedding batches/queries, lexical/vector search,
 reranking, graph nodes, guardrails, generation and citations. SQL outbox traceparent
 links API upload to worker execution. No user/document identifiers or text are exported.
-The local overlay samples every trace for acceptance; ordinary configuration samples
-10%. Prometheus counters are unsampled. Export queues are bounded to 512 spans per
-processor; unavailable telemetry drops traces without failing chat.
+The default sample ratio is 10%; use `TELEMETRY_SAMPLE_RATIO=1` for acceptance.
+Export queues are bounded to 512 spans per processor. Unavailable telemetry can drop
+traces without failing chat. Worker and dispatcher health still use Redis heartbeats.
+Host resource utilization, queue depth, storage capacity and production alerts require
+separate platform monitoring. Inspect durable SQL job states for ingestion recovery.
 
-Prometheus stores seven days with a 1 GB cap; local Tempo retention is 24 hours.
-Retention is not a substitute for disk monitoring. The dashboard includes HTTP
-count/errors/latency, auth/rate-limit responses, active requests, stage timings,
-tokens, configured cost, cache outcomes, guardrails, SQL job states, page strategies,
-storage counters, process RSS/CPU/start time, dependency probes and heartbeats.
-Histogram p99 is an estimate and is unreliable for tiny samples. SQL storage gauges
-are not physical bucket/disk inventory. Heartbeat proves process activity, not that
-every job is making progress; inspect SQL leases and failed jobs too.
+Create a project in [Langfuse Cloud](https://cloud.langfuse.com/), then create a project
+API key pair under Settings. The [Hobby plan](https://langfuse.com/pricing) is free with
+usage limits. Copy the generated API key snippet to `.env` and add the project ID
+from the project URL (`/project/<id>/...`). For example:
 
-Alert rules cover unavailable scrape targets, stale worker heartbeat and ingestion
-failures. Configure an Alertmanager receiver and incident ownership before production;
-the repository does not send notifications. Host disk, container restarts, managed
-database saturation and cloud billing require platform monitoring beyond this stack.
+```dotenv
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
+LANGFUSE_PROJECT_ID=
+LANGFUSE_PUBLIC_KEY=
+LANGFUSE_SECRET_KEY=
+LANGFUSE_EXPORT_CONSENT=true
+LANGFUSE_ENABLED=true
+TELEMETRY_ENABLED=true
+TELEMETRY_SAMPLE_RATIO=1
+```
 
-Langfuse is optional. Obtain an account or run a supported self-hosted instance,
-review data processing and possible paid usage, then set `LANGFUSE_ENDPOINT`,
-`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_EXPORT_CONSENT=true` and
-`LANGFUSE_ENABLED=true` in local ignored configuration. Run configure_security again
-and restart API/worker. Never paste keys in chat. External export also requires
-`TELEMETRY_ENABLED=true`. This integration exports model identity, prompt version,
+Use your project's actual region URL and values. Run configure_security again
+and recreate API/worker using `docker compose up -d --build`. Keep credentials in
+the ignored environment file. This integration exports model identity, prompt version,
 latency, usage and bounded decisions only; source text capture is not implemented.
-Live hosted Langfuse delivery remains NOT VERIFIED until credentials are supplied.
+The exporter uses the [Langfuse v4 OTLP contract](https://langfuse.com/integrations/native/opentelemetry)
+with Bearer authentication, project ID and ingestion version 4. Verify online delivery
+with `uv run python -m scripts.verify_langfuse`. The script sends a synthetic span and
+polls the hosted observations API for its exact trace ID. See the measured result in
+`evaluation/release/langfuse.json`. View traces in the Langfuse project dashboard.
+For a live application check, run:
+
+```powershell
+uv run python -m scripts.release_acceptance --verify-langfuse --output evaluation/release/langfuse-application-retry.json
+```
+
+This invokes Gemini on public synthetic PDFs and may incur provider charges. The
+2026-12-24 rerun verified all five ingestion traces and all five generation traces
+with their graph citation-verification nodes. API responses include `X-Trace-ID` when
+sampled, so an operator can locate the corresponding trace online.
 Prices in `LLM_INPUT_PRICE_PER_MILLION` and `LLM_OUTPUT_PRICE_PER_MILLION` must match
 the selected provider/model/tier; empty values intentionally hide cost estimates.

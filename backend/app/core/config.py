@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -98,19 +99,21 @@ class Settings(BaseSettings):
     query_embedding_cache_size: int = Field(default=128, ge=0, le=1000)
     query_embedding_cache_ttl: int = Field(default=300, ge=1, le=3600)
     telemetry_enabled: bool = False
-    telemetry_endpoint: str = "http://otel-collector:4318/v1/traces"
     telemetry_sample_ratio: float = Field(default=0.1, ge=0, le=1)
     langfuse_enabled: bool = False
     langfuse_export_consent: bool = False
-    langfuse_endpoint: str = "https://cloud.langfuse.com/api/public/otel/v1/traces"
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    langfuse_project_id: str = ""
     langfuse_public_key: SecretStr = SecretStr("")
     langfuse_secret_key: SecretStr = SecretStr("")
-    metrics_enabled: bool = True
-    metrics_port: int = Field(default=9101, ge=1024, le=65535)
     llm_input_price_per_million: float | None = Field(default=None, ge=0)
     llm_output_price_per_million: float | None = Field(default=None, ge=0)
     database_pool_size: int = Field(default=5, ge=1, le=30)
     database_max_overflow: int = Field(default=5, ge=0, le=30)
+
+    @property
+    def langfuse_endpoint(self) -> str:
+        return self.langfuse_base_url.rstrip("/") + "/api/public/otel/v1/traces"
 
     @model_validator(mode="after")
     def secure_configuration(self) -> "Settings":
@@ -121,12 +124,30 @@ class Settings(BaseSettings):
             raise ValueError("Configure S3_SECRET_KEY")
         if self.langfuse_enabled and (
             not self.langfuse_export_consent
+            or not self.telemetry_enabled
+            or not self.langfuse_project_id.strip()
             or not self.langfuse_public_key.get_secret_value()
             or not self.langfuse_secret_key.get_secret_value()
         ):
             raise ValueError(
                 "Langfuse requires explicit metadata export consent and configured keys"
             )
+        if self.langfuse_enabled:
+            url = urlsplit(self.langfuse_base_url)
+            if (
+                url.scheme != "https"
+                or url.netloc
+                not in {
+                    "cloud.langfuse.com",
+                    "us.cloud.langfuse.com",
+                    "jp.cloud.langfuse.com",
+                    "hipaa.cloud.langfuse.com",
+                }
+                or url.path not in {"", "/"}
+                or url.query
+                or url.fragment
+            ):
+                raise ValueError("Configure the HTTPS Langfuse Cloud base URL for your region")
         if self.environment == "production" and (
             "*" in self.allowed_hosts or "*" in self.cors_origins
         ):

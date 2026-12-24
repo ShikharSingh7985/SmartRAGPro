@@ -7,7 +7,7 @@ do not assume a small free web tier supports this image or background workload.
 
 A practical first topology is a paid Linux VM with Docker Compose, a persistent
 encrypted data disk and private infrastructure ports, plus an HTTPS reverse proxy.
-Start capacity planning at 4 vCPU/16 GiB when running OCR and monitoring together;
+Start capacity planning at 4 vCPU/16 GiB when running OCR alongside application services;
 this is a provisioning suggestion, not a measured capacity guarantee. Alternatively,
 run API/frontend and worker separately with managed PostgreSQL, Redis, Qdrant and S3.
 Use private TLS-enabled service endpoints and least-privilege accounts. Persistent
@@ -28,8 +28,8 @@ volumes or managed services are required; ephemeral container storage is insuffi
    Use an explicit release job for managed services rather than every replica running DDL.
 6. Put an authenticated-network reverse proxy on the host in front of loopback ports
    8501 and 8000. Configure certificates for the domain and route WebSockets to Streamlit.
-   Deny public `/metrics`, operational dashboards and API documentation as appropriate.
-   Keep PostgreSQL, Redis, Qdrant, S3, collector and Tempo ports unpublished.
+   Restrict public API documentation as appropriate.
+   Keep PostgreSQL, Redis, Qdrant and S3 ports unpublished.
 7. For HTTPS scheme enforcement, use TLS directly in Uvicorn with mounted certificates,
    or explicitly configure proxy-header trust for the exact ingress IP. The supplied
    local command uses `--no-proxy-headers`; do not enable `REQUIRE_HTTPS=true` behind
@@ -39,7 +39,7 @@ volumes or managed services are required; ephemeral container storage is insuffi
    worker heartbeats, migrations, synthetic end-to-end workflows, restart recovery,
    access isolation and private telemetry through the actual HTTPS endpoint.
 9. Configure encrypted off-host PostgreSQL/object/vector backups, restore drills,
-   retention, disk monitoring, Alertmanager notifications and on-call ownership.
+   retention, disk monitoring, platform alert notifications and on-call ownership.
 10. Record image digests, release commit, endpoint and rollback procedure. Rollback
     code only after checking migration compatibility; never blindly downgrade a live DB.
 

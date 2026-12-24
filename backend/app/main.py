@@ -3,10 +3,9 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -115,13 +114,6 @@ app.add_middleware(RequestBoundary)
 app.add_middleware(TelemetryHTTP)
 
 
-@app.get("/metrics", include_in_schema=False)
-def metrics() -> Response:
-    if not get_settings().metrics_enabled:
-        raise HTTPException(404, "Not found")
-    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
-
-
 @app.get("/health/live", tags=["health"])
 def live() -> dict[str, str]:
     return {"status": "alive", **build_info()}
@@ -139,13 +131,8 @@ def ready(
             "storage": resources.store.ping,
         }
         for name, check in checks.items():
-            try:
-                with telemetry.operation("health." + name):
-                    check()
-                telemetry.DEPENDENCY.labels(name).set(1)
-            except Exception:
-                telemetry.DEPENDENCY.labels(name).set(0)
-                raise
+            with telemetry.operation("health." + name):
+                check()
         if db.get_bind().dialect.name == "postgresql":
             db.execute(text("SELECT 1 FROM checkpoint_migrations LIMIT 1"))
         if not resources.settings.gemini_api_key.get_secret_value():
