@@ -3,6 +3,7 @@ import os
 import re
 import threading
 import time
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -110,26 +111,46 @@ def all_items(path: str) -> list[dict[str, Any]]:
 
 
 def auth() -> None:
-    st.title("SmartRAG Pro")
-    st.caption("Private document conversations with page-level sources")
-    login_tab, register_tab = st.tabs(["Sign in", "Create account"])
-    with login_tab:
-        st.link_button(
-            "Sign in",
-            BROWSER_LOGIN_URL.rstrip("/") + "/api/v1/auth/browser/login",
-            type="primary",
-        )
-        st.caption("Your login stays active when you refresh the browser.")
-    with register_tab, st.form("register", clear_on_submit=True):
-        email = st.text_input("Email", key="register_email")
-        password = st.text_input(
-            "Password (at least 12 characters)", type="password", key="register_password"
-        )
-        if st.form_submit_button("Create account"):
-            api("POST", "/auth/register", json={"email": email, "password": password})
-            st.success(
-                "If this address is available, your account has been created. Sign in to continue."
-            )
+    st.html("<style>" + Path(__file__).with_name("auth.css").read_text() + "</style>")
+    with st.container(key="auth-shell"):
+        st.html('<div class="auth-brand-mark" aria-hidden="true">SR</div>')
+        st.title("SmartRAG Pro")
+        st.caption("Your documents. Clear answers. Sources you can check.")
+        with st.container(border=True, key="auth-card"):
+            login_tab, register_tab = st.tabs(["Sign in", "Create account"])
+            with login_tab:
+                st.subheader("Welcome back")
+                st.write("Open your workspace to continue your document conversations.")
+                st.link_button(
+                    "Sign in",
+                    BROWSER_LOGIN_URL.rstrip("/") + "/api/v1/auth/browser/login",
+                    type="primary",
+                    use_container_width=True,
+                )
+                st.caption("Stay signed in when you refresh or return to your workspace.")
+            with register_tab:
+                st.subheader("Create your workspace")
+                st.write("Upload PDFs, ask questions and keep your conversations in one place.")
+                with st.form("register", clear_on_submit=True, border=False):
+                    email = st.text_input(
+                        "Email address", key="register_email", placeholder="you@example.com"
+                    )
+                    password = st.text_input(
+                        "Password",
+                        type="password",
+                        key="register_password",
+                        placeholder="Choose a strong password",
+                        help="Use at least 12 characters.",
+                    )
+                    st.caption("Use at least 12 characters for your password.")
+                    if st.form_submit_button(
+                        "Create account", type="primary", use_container_width=True
+                    ):
+                        api("POST", "/auth/register", json={"email": email, "password": password})
+                        st.success(
+                            "If this address is available, your account has been created. "
+                            "Sign in to continue."
+                        )
 
 
 @st.fragment(run_every="15s")

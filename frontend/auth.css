@@ -1,0 +1,74 @@
+.stMainBlockContainer:has(.st-key-auth-shell) {
+  max-width: 100%;
+  padding-top: clamp(2rem, 9vh, 6rem);
+  padding-bottom: 3rem;
+}
+.stMain:has(.st-key-auth-shell) {
+  background: radial-gradient(ellipse at 50% 0%, #242733 0%, #101217 65%);
+}
+.stApp:has(.st-key-auth-shell) { color-scheme: dark; color: #fafafa; }
+.stApp:has(.st-key-auth-shell) [data-testid="stHeader"] {
+  background: #101217;
+  color: #fafafa;
+}
+.st-key-auth-shell h1, .st-key-auth-shell h3,
+.st-key-auth-shell [data-testid="stWidgetLabel"] p { color: #fafafa; }
+.st-key-auth-shell [data-testid="stCaptionContainer"] p { color: #afb4c2; }
+.st-key-auth-shell {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.auth-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+  background: #ff4b4b;
+  color: #101217;
+  font-size: 17px;
+  font-weight: 800;
+}
+.st-key-auth-shell h1 {
+  text-align: center;
+  font-size: 2rem;
+  letter-spacing: -1px;
+  padding-bottom: 0;
+}
+.st-key-auth-shell > div > [data-testid="stCaptionContainer"] {
+  text-align: center;
+  color: #afb4c2;
+}
+.st-key-auth-card {
+  margin-top: 16px;
+  padding: 24px 28px 28px;
+  border: 1px solid #303440;
+  border-radius: 18px;
+  background: #191c24;
+  box-shadow: 0 20px 64px #0004;
+}
+.st-key-auth-card [data-baseweb="tab-list"] { gap: 24px; }
+.st-key-auth-card [data-baseweb="tab"] { flex: 1; }
+.st-key-auth-card [data-baseweb="tab"] p { color: #fafafa; }
+.st-key-auth-card [data-baseweb="tab-panel"] { padding-top: 20px; }
+.st-key-auth-card h3 { font-size: 1.4rem; letter-spacing: -0.5px; }
+.st-key-auth-card [data-testid="stMarkdownContainer"] p { color: #c1c6d2; }
+.st-key-auth-card [data-testid="stCaptionContainer"] { color: #afb4c2; }
+.st-key-auth-card [data-testid="stTextInput"] input {
+  min-height: 46px;
+  background: #101217;
+  color: #fafafa;
+}
+.st-key-auth-card [data-testid="stTextInput"] input::placeholder { color: #929aad; }
+.st-key-auth-card [data-testid="stLinkButton"] a,
+.st-key-auth-card [data-testid="stFormSubmitButton"] button {
+  min-height: 46px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+@media (max-width: 600px) {
+  .stMainBlockContainer:has(.st-key-auth-shell) { padding: 2rem 16px; }
+  .st-key-auth-card { padding: 16px 18px 22px; }
+  .st-key-auth-shell h1 { font-size: 1.8rem; }
+}
